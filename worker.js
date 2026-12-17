@@ -1,4 +1,3 @@
-
 const BOT_USERNAME = "Raz_mah_bot";
 const SUPPORT = "raz_maah";
 
@@ -10,7 +9,7 @@ export default {
       return new Response("Raz Mah Bot is running 🌙");
     }
 
-    // صفحه امن ثبت وب‌هوک
+    // Secure webhook setup page
     if (url.pathname === "/setup") {
       return new Response(`<!doctype html>
 <html lang="fa" dir="rtl">
@@ -53,7 +52,7 @@ async function setup() {
       });
     }
 
-    // ثبت وب‌هوک
+    // Register Telegram webhook
     if (url.pathname === "/set-webhook") {
       if (request.method !== "POST") {
         return new Response("Method Not Allowed", { status: 405 });
@@ -74,7 +73,7 @@ async function setup() {
       return Response.json(result);
     }
 
-    // دریافت پیام‌های تلگرام
+    // Receive Telegram updates
     if (url.pathname === "/webhook") {
       if (request.method !== "POST") {
         return new Response("Method Not Allowed", { status: 405 });
@@ -110,6 +109,7 @@ async function setup() {
   }
 };
 
+// Telegram API helper
 async function telegram(env, method, data) {
   const response = await fetch(
     `https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`,
@@ -129,6 +129,7 @@ async function telegram(env, method, data) {
   return result;
 }
 
+// Create D1 tables
 async function setupDB(env) {
   await env.DB.prepare(`
     CREATE TABLE IF NOT EXISTS users (
@@ -150,12 +151,14 @@ async function setupDB(env) {
   `).run();
 }
 
+// Get user
 async function getUser(id, env) {
-  return env.DB.prepare(
+  return await env.DB.prepare(
     "SELECT * FROM users WHERE telegram_id = ?"
   ).bind(String(id)).first();
 }
 
+// Create user
 async function createUser(id, name, env) {
   const code = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 
@@ -167,6 +170,7 @@ async function createUser(id, name, env) {
   return getUser(id, env);
 }
 
+// Handle messages
 async function handleMessage(msg, env) {
   if (!msg.from || !msg.chat) return;
 
@@ -178,6 +182,7 @@ async function handleMessage(msg, env) {
 
   let user = await getUser(id, env);
 
+  // New user and referral processing
   if (!user) {
     user = await createUser(id, name, env);
 
@@ -214,6 +219,7 @@ async function handleMessage(msg, env) {
     }
   }
 
+  // /start
   if (text.startsWith("/start")) {
     user = await getUser(id, env);
 
@@ -224,15 +230,17 @@ async function handleMessage(msg, env) {
         keyboard: [
           [{ text: "🔮 فال روزانه رایگان" }],
           [{ text: "💬 ارتباط با پشتیبان" }],
-          [{ text: "✨ دریافت فال اختصاصی" }],
+          [{ text: "🔮 دریافت خدمات فال و سرکتاب(دعای رحمانی)" }],
           [{ text: "🎁 هدایای ویژه" }]
         ],
         resize_keyboard: true
       }
     });
+
     return;
   }
 
+  // Daily fortune
   if (text === "🔮 فال روزانه رایگان") {
     await telegram(env, "sendMessage", {
       chat_id: msg.chat.id,
@@ -245,20 +253,24 @@ async function handleMessage(msg, env) {
         ]
       }
     });
+
     return;
   }
 
+  // Support and fortune services
   if (
     text === "💬 ارتباط با پشتیبان" ||
-    text === "✨ دریافت فال اختصاصی"
+    text === "🔮 دریافت خدمات فال و سرکتاب(دعای رحمانی)"
   ) {
     await telegram(env, "sendMessage", {
       chat_id: msg.chat.id,
-      text: `برای ارتباط با پشتیبان و دریافت فال اختصاصی:\n\n@${SUPPORT}`
+      text: `برای ارتباط با پشتیبان و دریافت خدمات فال و سرکتاب(دعای رحمانی)\n\n@${SUPPORT}`
     });
+
     return;
   }
 
+  // Gifts and invite link
   if (text === "🎁 هدایای ویژه") {
     user = await getUser(id, env);
 
@@ -286,10 +298,12 @@ ${inviteLink}
 
 ⚡️ همین حالا شروع کن و جایزه‌ات را تصاحب کن!`
     });
+
     return;
   }
 }
 
+// Handle fortune callback
 async function handleCallback(query, env) {
   if (!query.message || !query.from) return;
 
