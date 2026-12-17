@@ -1,0 +1,8 @@
+name = "raz-mah-bot"
+main = "worker.js"
+compatibility_date = "2026-12-17"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "raz-mah-db"
+database_id = "f623c98a-2d0c-40d5-96ea-927b7e14d715"
