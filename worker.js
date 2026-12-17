@@ -10,7 +10,50 @@ export default {
       return new Response("Raz Mah Bot is running 🌙");
     }
 
-    // ثبت وب‌هوک تلگرام
+    // صفحه امن ثبت وب‌هوک
+    if (url.pathname === "/setup") {
+      return new Response(`<!doctype html>
+<html lang="fa" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ثبت وب‌هوک راز ماه</title>
+<body style="font-family:sans-serif;max-width:420px;margin:50px auto;padding:20px">
+<h3>ثبت وب‌هوک ربات راز ماه</h3>
+<p>رمز WEBHOOK_SECRET را وارد کن:</p>
+<input id="secret" type="password" placeholder="رمز وب‌هوک"
+style="width:100%;padding:12px;box-sizing:border-box">
+<button onclick="setup()" style="margin-top:12px;padding:12px;width:100%">
+ثبت وب‌هوک
+</button>
+<pre id="result" style="white-space:pre-wrap"></pre>
+<script>
+async function setup() {
+  const secret = document.getElementById("secret").value;
+  const result = document.getElementById("result");
+  if (!secret) {
+    result.textContent = "رمز را وارد کن.";
+    return;
+  }
+  result.textContent = "در حال ثبت...";
+  try {
+    const response = await fetch("/set-webhook", {
+      method: "POST",
+      headers: { "X-Setup-Secret": secret }
+    });
+    const data = await response.json();
+    result.textContent = JSON.stringify(data, null, 2);
+  } catch (e) {
+    result.textContent = "خطا در اتصال";
+  }
+}
+</script>
+</body>
+</html>`, {
+        headers: { "Content-Type": "text/html; charset=utf-8" }
+      });
+    }
+
+    // ثبت وب‌هوک
     if (url.pathname === "/set-webhook") {
       if (request.method !== "POST") {
         return new Response("Method Not Allowed", { status: 405 });
@@ -67,15 +110,12 @@ export default {
   }
 };
 
-// ارتباط با تلگرام
 async function telegram(env, method, data) {
   const response = await fetch(
     `https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`,
     {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data)
     }
   );
@@ -89,7 +129,6 @@ async function telegram(env, method, data) {
   return result;
 }
 
-// ساخت جدول‌های دیتابیس
 async function setupDB(env) {
   await env.DB.prepare(`
     CREATE TABLE IF NOT EXISTS users (
@@ -111,14 +150,12 @@ async function setupDB(env) {
   `).run();
 }
 
-// دریافت اطلاعات کاربر
 async function getUser(id, env) {
-  return await env.DB.prepare(
+  return env.DB.prepare(
     "SELECT * FROM users WHERE telegram_id = ?"
   ).bind(String(id)).first();
 }
 
-// ساخت کاربر جدید
 async function createUser(id, name, env) {
   const code = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 
@@ -130,7 +167,6 @@ async function createUser(id, name, env) {
   return getUser(id, env);
 }
 
-// پردازش پیام‌های کاربر
 async function handleMessage(msg, env) {
   if (!msg.from || !msg.chat) return;
 
@@ -142,7 +178,6 @@ async function handleMessage(msg, env) {
 
   let user = await getUser(id, env);
 
-  // ثبت کاربر جدید و دعوت‌کننده
   if (!user) {
     user = await createUser(id, name, env);
 
@@ -172,17 +207,13 @@ async function handleMessage(msg, env) {
 
         await env.DB.prepare(`
           UPDATE users
-          SET is_gold = CASE
-            WHEN referrals_count >= 10 THEN 1
-            ELSE 0
-          END
+          SET is_gold = CASE WHEN referrals_count >= 10 THEN 1 ELSE 0 END
           WHERE telegram_id = ?
         `).bind(inviter.telegram_id).run();
       }
     }
   }
 
-  // شروع ربات
   if (text.startsWith("/start")) {
     user = await getUser(id, env);
 
@@ -199,11 +230,9 @@ async function handleMessage(msg, env) {
         resize_keyboard: true
       }
     });
-
     return;
   }
 
-  // فال روزانه
   if (text === "🔮 فال روزانه رایگان") {
     await telegram(env, "sendMessage", {
       chat_id: msg.chat.id,
@@ -216,11 +245,9 @@ async function handleMessage(msg, env) {
         ]
       }
     });
-
     return;
   }
 
-  // پشتیبان و فال اختصاصی
   if (
     text === "💬 ارتباط با پشتیبان" ||
     text === "✨ دریافت فال اختصاصی"
@@ -229,11 +256,9 @@ async function handleMessage(msg, env) {
       chat_id: msg.chat.id,
       text: `برای ارتباط با پشتیبان و دریافت فال اختصاصی:\n\n@${SUPPORT}`
     });
-
     return;
   }
 
-  // هدایای ویژه و لینک دعوت
   if (text === "🎁 هدایای ویژه") {
     user = await getUser(id, env);
 
@@ -247,7 +272,7 @@ async function handleMessage(msg, env) {
 
 آماده‌ای سطح خود را ارتقا بدهی؟ فقط چند قدم تا رسیدن به سطح طلایی فاصله داری!
 
-🚀 چگونه به سطح طلایی برسیم؟ کافی است ۱۰ نفر را از طریق لینک زیر به این ربات دعوت کنی.
+🚀 چگونه به سطح طلایی برسیم؟ کافی است ۱۰ نفر را از طریق لینک زیر به این ربات دعوت کنی. به محض رسیدن به هدف، یکی از جوایز زیر به انتخاب خودت در اختیارت قرار می‌گیرد:
 
 💰 هدایای نقدی
 📚 هدایای معنوی
@@ -261,12 +286,10 @@ ${inviteLink}
 
 ⚡️ همین حالا شروع کن و جایزه‌ات را تصاحب کن!`
     });
-
     return;
   }
 }
 
-// پردازش دکمه‌های فال
 async function handleCallback(query, env) {
   if (!query.message || !query.from) return;
 
@@ -277,12 +300,10 @@ async function handleCallback(query, env) {
       title: "❤️ روابط",
       text: "در روابط، آرامش و گفت‌وگوی صادقانه را در اولویت قرار بده. امروز فرصت خوبی برای روشن‌کردن یک سوءتفاهم است."
     },
-
     career: {
       title: "💼 موفقیت شغلی",
       text: "امروز روی یک هدف مشخص تمرکز کن. پیشرفت‌های کوچک و پیوسته می‌توانند مسیر تازه‌ای پیش رویت بگذارند."
     },
-
     spiritual: {
       title: "🧘 مسیر معنوی",
       text: "کمی برای آرامش و شناخت خواسته‌های خودت وقت بگذار. به خواسته‌های خودت توجه کن و با عجله تصمیم نگیر."
